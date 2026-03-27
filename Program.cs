@@ -1,529 +1,241 @@
-﻿namespace TheLaba6
+﻿using System.Drawing;
+using TheLaba6.Bridge;
+using TheLaba6.Decorator;
+using TheLaba6.Flyweight;
+using TheLaba6.Models;
+using TheLaba6.Proxy;
+
+namespace TheLaba6
 {
-    using System;
-    using System.Collections.Generic;
-    using System.Threading;
-
-    // ========================================================
-    // Базовые интерфейсы
-    // ========================================================
-
-    public interface IDrawable
-    {
-        void Draw();
-    }
-
-    public interface IImage : IDrawable
-    {
-        int GetWidth();
-        int GetHeight();
-    }
-
-    // ========================================================
-    // 1. ПАТТЕРН FLYWEIGHT (Приспособленец) - для символов
-    // ========================================================
-
-    // Конкретный приспособленец: хранит внутреннее состояние
-    public class Character
-    {
-        // Внутреннее состояние (intrinsic) - разделяемое
-        private char _symbol;
-        private string _font;
-        private int _fontSize;
-
-        public Character(char symbol, string font, int fontSize)
-        {
-            _symbol = symbol;
-            _font = font;
-            _fontSize = fontSize;
-        }
-
-        // Метод отрисовки с внешним состоянием (координаты)
-        public void Draw(int positionX, int positionY)
-        {
-            Console.WriteLine($"   [Flyweight] Символ '{_symbol}' (шрифт: {_font}, размер: {_fontSize}) на позиции ({positionX}, {positionY})");
-        }
-
-        public string GetKey() => $"{_symbol}_{_font}_{_fontSize}";
-    }
-
-    // Фабрика легковесов
-    public class CharacterFactory
-    {
-        private Dictionary<string, Character> _characters = new Dictionary<string, Character>();
-
-        public Character GetCharacter(char symbol, string font, int fontSize)
-        {
-            string key = $"{symbol}_{font}_{fontSize}";
-
-            if (!_characters.ContainsKey(key))
-            {
-                _characters[key] = new Character(symbol, font, fontSize);
-                Console.WriteLine($"   --> [Flyweight Factory] СОЗДАН новый символ: {key}");
-            }
-            else
-            {
-                Console.WriteLine($"   --> [Flyweight Factory] использование существующего символа: {key}");
-            }
-            return _characters[key];
-        }
-
-        public int GetCount() => _characters.Count;
-    }
-
-    // ========================================================
-    // 2. ПАТТЕРН PROXY (Заместитель) - для изображений
-    // ========================================================
-
-    // Реальный объект (тяжелый)
-    public class HighResolutionImage : IImage
-    {
-        private string _filename;
-        private int _width;
-        private int _height;
-
-        public HighResolutionImage(string filename)
-        {
-            _filename = filename;
-            Console.WriteLine($"      [HighResolutionImage] ЗАГРУЗКА {_filename}...");
-            LoadFromDisk();
-        }
-
-        private void LoadFromDisk()
-        {
-            Thread.Sleep(1000); // Имитация долгой загрузки
-            _width = 1920;
-            _height = 1080;
-            Console.WriteLine($"      [HighResolutionImage] ...загрузка {_filename} завершена ({_width}x{_height})");
-        }
-
-        public void Draw()
-        {
-            Console.WriteLine($"      [HighResolutionImage] Отрисовка изображения {_filename}");
-        }
-
-        public int GetWidth() => _width;
-        public int GetHeight() => _height;
-    }
-
-    // Заместитель (Proxy)
-    public class ImageProxy : IImage
-    {
-        private string _filename;
-        private HighResolutionImage? _realImage;
-
-        public ImageProxy(string filename)
-        {
-            _filename = filename;
-            Console.WriteLine($"   [ImageProxy] Создан прокси для {_filename}");
-        }
-
-        private void EnsureLoaded()
-        {
-            if (_realImage == null)
-            {
-                Console.WriteLine($"   [ImageProxy] Требуется загрузка реального объекта!");
-                _realImage = new HighResolutionImage(_filename);
-            }
-        }
-
-        public void Draw()
-        {
-            Console.WriteLine($"   [ImageProxy] Вызов Draw()");
-            EnsureLoaded();
-            _realImage.Draw();
-        }
-
-        public int GetWidth()
-        {
-            Console.WriteLine($"   [ImageProxy] Вызов GetWidth()");
-            EnsureLoaded();
-            return _realImage.GetWidth();
-        }
-
-        public int GetHeight()
-        {
-            Console.WriteLine($"   [ImageProxy] Вызов GetHeight()");
-            EnsureLoaded();
-            return _realImage.GetHeight();
-        }
-    }
-
-    // ========================================================
-    // 3. ПАТТЕРН BRIDGE (Мост) - фигуры и способы отрисовки
-    // ========================================================
-
-    // Интерфейс реализатора (движок рендеринга)
-    public interface IRenderingEngine
-    {
-        void BeginRender();
-        void EndRender();
-        void RenderRectangle(float x, float y, float width, float height);
-        void RenderEllipse(float x, float y, float radiusX, float radiusY);
-        void RenderLine(float x1, float y1, float x2, float y2);
-    }
-
-    // Конкретная реализация 1: Экранный рендеринг
-    public class ScreenRenderer : IRenderingEngine
-    {
-        public void BeginRender() => Console.WriteLine("   [ScreenRenderer] Начало рендеринга");
-        public void EndRender() => Console.WriteLine("   [ScreenRenderer] Конец рендеринга");
-        public void RenderRectangle(float x, float y, float width, float height) =>
-            Console.WriteLine($"   [ScreenRenderer] Прямоугольник ({x}, {y}) размер {width}x{height}");
-        public void RenderEllipse(float x, float y, float radiusX, float radiusY) =>
-            Console.WriteLine($"   [ScreenRenderer] Эллипс ({x}, {y}) радиусы {radiusX}, {radiusY}");
-        public void RenderLine(float x1, float y1, float x2, float y2) =>
-            Console.WriteLine($"   [ScreenRenderer] Линия от ({x1}, {y1}) до ({x2}, {y2})");
-    }
-
-    // Конкретная реализация 2: Рендеринг для печати
-    public class PrintRenderer : IRenderingEngine
-    {
-        public void BeginRender() => Console.WriteLine("   [PrintRenderer] Начало подготовки к печати");
-        public void EndRender() => Console.WriteLine("   [PrintRenderer] Конец подготовки к печати");
-        public void RenderRectangle(float x, float y, float width, float height) =>
-            Console.WriteLine($"   [PrintRenderer] Прямоугольник ({x},{y}) {width}x{height}");
-        public void RenderEllipse(float x, float y, float radiusX, float radiusY) =>
-            Console.WriteLine($"   [PrintRenderer] Эллипс ({x},{y}) радиусы {radiusX},{radiusY}");
-        public void RenderLine(float x1, float y1, float x2, float y2) =>
-            Console.WriteLine($"   [PrintRenderer] Линия ({x1},{y1})-({x2},{y2})");
-    }
-
-    // Абстракция: геометрическая фигура
-    public abstract class GraphicObject : IDrawable
-    {
-        protected IRenderingEngine _engine;
-
-        public GraphicObject(IRenderingEngine engine)
-        {
-            _engine = engine;
-        }
-
-        public abstract void Draw();
-        public abstract void Move(float dx, float dy);
-    }
-
-    // Конкретные фигуры
-    public class Rectangle : GraphicObject
-    {
-        private float _x, _y, _width, _height;
-
-        public Rectangle(IRenderingEngine engine, float x, float y, float width, float height) : base(engine)
-        {
-            _x = x; _y = y; _width = width; _height = height;
-        }
-
-        public override void Draw()
-        {
-            _engine.RenderRectangle(_x, _y, _width, _height);
-        }
-
-        public override void Move(float dx, float dy)
-        {
-            _x += dx; _y += dy;
-            Console.WriteLine($"   [Rectangle] Фигура перемещена на ({dx}, {dy})");
-        }
-    }
-
-    public class Ellipse : GraphicObject
-    {
-        private float _x, _y, _radiusX, _radiusY;
-
-        public Ellipse(IRenderingEngine engine, float x, float y, float radiusX, float radiusY) : base(engine)
-        {
-            _x = x; _y = y; _radiusX = radiusX; _radiusY = radiusY;
-        }
-
-        public override void Draw()
-        {
-            _engine.RenderEllipse(_x, _y, _radiusX, _radiusY);
-        }
-
-        public override void Move(float dx, float dy)
-        {
-            _x += dx; _y += dy;
-            Console.WriteLine($"   [Ellipse] Фигура перемещена на ({dx}, {dy})");
-        }
-    }
-
-    public class Line : GraphicObject
-    {
-        private float _x1, _y1, _x2, _y2;
-
-        public Line(IRenderingEngine engine, float x1, float y1, float x2, float y2) : base(engine)
-        {
-            _x1 = x1; _y1 = y1; _x2 = x2; _y2 = y2;
-        }
-
-        public override void Draw()
-        {
-            _engine.RenderLine(_x1, _y1, _x2, _y2);
-        }
-
-        public override void Move(float dx, float dy)
-        {
-            _x1 += dx; _y1 += dy; _x2 += dx; _y2 += dy;
-            Console.WriteLine($"   [Line] Фигура перемещена на ({dx}, {dy})");
-        }
-    }
-
-    // ========================================================
-    // 4. ПАТТЕРН DECORATOR (Декоратор) - добавление функциональности
-    // ========================================================
-
-    // Базовый класс декоратора
-    public abstract class DrawableDecorator : IDrawable
-    {
-        protected IDrawable _wrappee;
-
-        public DrawableDecorator(IDrawable wrappee)
-        {
-            _wrappee = wrappee;
-        }
-
-        public virtual void Draw()
-        {
-            _wrappee.Draw();
-        }
-    }
-
-    // Декоратор рамки
-    public class BorderDecorator : DrawableDecorator
-    {
-        private int _borderWidth;
-
-        public BorderDecorator(IDrawable wrappee, int borderWidth) : base(wrappee)
-        {
-            _borderWidth = borderWidth;
-        }
-
-        public override void Draw()
-        {
-            base.Draw();
-            Console.WriteLine($"      [BorderDecorator] + Рамка толщиной {_borderWidth}");
-        }
-    }
-
-    // Декоратор тени
-    public class ShadowDecorator : DrawableDecorator
-    {
-        public ShadowDecorator(IDrawable wrappee) : base(wrappee) { }
-
-        public override void Draw()
-        {
-            base.Draw();
-            Console.WriteLine($"      [ShadowDecorator] + Тень");
-        }
-    }
-
-    // Декоратор прозрачности
-    public class TransparencyDecorator : DrawableDecorator
-    {
-        private int _opacity;
-
-        public TransparencyDecorator(IDrawable wrappee, int opacity) : base(wrappee)
-        {
-            _opacity = opacity;
-        }
-
-        public override void Draw()
-        {
-            base.Draw();
-            Console.WriteLine($"      [TransparencyDecorator] + Прозрачность {_opacity}%");
-        }
-    }
-
-    // ========================================================
-    // ИНФРАСТРУКТУРА ДОКУМЕНТА
-    // ========================================================
-
-    public class Page
-    {
-        private List<IDrawable> _drawables = new List<IDrawable>();
-
-        public void Add(IDrawable drawable)
-        {
-            _drawables.Add(drawable);
-        }
-
-        public void Render()
-        {
-            foreach (var d in _drawables)
-            {
-                d.Draw();
-            }
-        }
-    }
-
-    public class Document
-    {
-        private List<Page> _pages = new List<Page>();
-        private IRenderingEngine _engine;
-
-        public Document(IRenderingEngine engine)
-        {
-            _engine = engine;
-        }
-
-        public Page CreatePage()
-        {
-            var page = new Page();
-            _pages.Add(page);
-            return page;
-        }
-
-        public void RenderAll()
-        {
-            Console.WriteLine("\n=== НАЧАЛО РЕНДЕРИНГА ДОКУМЕНТА ===");
-            _engine.BeginRender();
-
-            for (int i = 0; i < _pages.Count; i++)
-            {
-                Console.WriteLine($"\n--- Страница {i + 1} ---");
-                _pages[i].Render();
-            }
-
-            _engine.EndRender();
-            Console.WriteLine("=== КОНЕЦ РЕНДЕРИНГА ДОКУМЕНТА ===\n");
-        }
-    }
-
-    // ========================================================
-    // КЛИЕНТСКИЙ КОД (MAIN)
-    // ========================================================
-
     class Program
     {
         static void Main(string[] args)
         {
-            Console.WriteLine("=============================================");
-            Console.WriteLine("ЛАБОРАТОРНАЯ РАБОТА №6: СТРУКТУРНЫЕ ПАТТЕРНЫ");
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            Console.WriteLine("========== Лабораторная работа №6 ==========");
+            Console.WriteLine("Структурные паттерны проектирования");
             Console.WriteLine("=============================================\n");
 
-            // ------------------------------------------------------
-            // 1. ДЕМОНСТРАЦИЯ FLYWEIGHT
-            // ------------------------------------------------------
-            Console.WriteLine("=== ЧАСТЬ 1: FLYWEIGHT (работа с символами) ===\n");
+            // Демонстрация Flyweight
+            DemonstrateFlyweight();
 
-            var charFactory = new CharacterFactory();
+            // Демонстрация Proxy
+            DemonstrateProxy();
 
-            Console.WriteLine("Создаем строку 'Hello' из символов:");
-            var characters = new List<(Character, int, int)>
+            // Демонстрация Bridge
+            DemonstrateBridge();
+
+            // Демонстрация Decorator
+            DemonstrateDecorator();
+
+            // Комплексная демонстрация
+            DemonstrateFullDocument();
+
+            Console.WriteLine("\n" + new string('=', 60));
+            Console.WriteLine("\nДемонстрация завершена. Нажмите любую клавишу для выхода...");
+            Console.ReadKey();
+        }
+
+        static void DemonstrateFlyweight()
         {
-            (charFactory.GetCharacter('H', "Arial", 12), 0, 0),
-            (charFactory.GetCharacter('e', "Arial", 12), 15, 0),
-            (charFactory.GetCharacter('l', "Arial", 12), 30, 0),
-            (charFactory.GetCharacter('l', "Arial", 12), 45, 0), // Должен быть из кэша!
-            (charFactory.GetCharacter('o', "Arial", 12), 60, 0),
-            (charFactory.GetCharacter('!', "Times", 16), 75, 5)   // Новый символ
-        };
+            Console.WriteLine("\n" + new string('=', 60));
+            Console.WriteLine("1. ПАТТЕРН FLYWEIGHT (Приспособленец)");
+            Console.WriteLine(new string('=', 60));
+            Console.WriteLine("Назначение: Эффективное разделение большого количества мелких объектов\n");
 
-            Console.WriteLine("\nОтрисовка строки:");
-            foreach (var (ch, x, y) in characters)
-            {
-                ch.Draw(x, y);
-            }
+            var factory = new CharacterFactory();
 
-            Console.WriteLine($"\nВсего уникальных символов в фабрике: {charFactory.GetCount()}\n");
-            Console.WriteLine("-----------------------------------------------\n");
+            Console.WriteLine("Создание символов:");
+            Console.WriteLine("----------------------------------------");
 
-            // ------------------------------------------------------
-            // 2. ДЕМОНСТРАЦИЯ PROXY
-            // ------------------------------------------------------
-            Console.WriteLine("=== ЧАСТЬ 2: PROXY (ленивая загрузка изображений) ===\n");
+            var charA1 = factory.GetCharacter('A', "Arial", 12);
+            charA1.SetPosition(10, 20);
 
-            IImage image1 = new ImageProxy("фото_отдыха.jpg");
-            IImage image2 = new ImageProxy("схема_проекта.png");
+            var charA2 = factory.GetCharacter('A', "Arial", 12);
+            charA2.SetPosition(15, 20);
 
-            Console.WriteLine("\nПрокси созданы, реальные изображения еще не загружены.");
-            Console.WriteLine("Нажимаем Enter для первого обращения к image1...");
-            Console.ReadLine(); // Ждем нажатия Enter
+            var charB1 = factory.GetCharacter('B', "Arial", 12);
+            charB1.SetPosition(20, 20);
 
-            Console.WriteLine("\nПервый вызов Draw() для фото_отдыха.jpg:");
+            var charA3 = factory.GetCharacter('A', "Times New Roman", 14);
+            charA3.SetPosition(25, 20);
+
+            Console.WriteLine($"\nРезультат:");
+            Console.WriteLine($"Всего создано уникальных объектов: {factory.GetCount()}");
+            Console.WriteLine("\nОтрисовка символов:");
+            charA1.Draw();
+            Console.WriteLine();
+            charA2.Draw();
+            Console.WriteLine();
+            charB1.Draw();
+            Console.WriteLine();
+            charA3.Draw();
+            Console.WriteLine();
+
+            Console.WriteLine("\n✓ Пояснение: Символы 'A' с одинаковыми параметрами используют один объект в памяти");
+        }
+
+        static void DemonstrateProxy()
+        {
+            Console.WriteLine("\n\n" + new string('=', 60));
+            Console.WriteLine("2. ПАТТЕРН PROXY (Заместитель)");
+            Console.WriteLine(new string('=', 60));
+            Console.WriteLine("Назначение: Отложенная загрузка и кэширование ресурсоёмких объектов\n");
+
+            Console.WriteLine("Создание прокси-объектов (реальные изображения еще не загружены):");
+            Console.WriteLine("----------------------------------------");
+
+            var image1 = new ImageProxy("landscape.jpg");
+            var image2 = new ImageProxy("portrait.png");
+            var image3 = new ImageProxy("logo.png");
+
+            Console.WriteLine("\nПервый вызов Draw() - происходит загрузка:");
             image1.Draw();
+            Console.WriteLine();
 
-            Console.WriteLine("\nВторой вызов Draw() для фото_отдыха.jpg (должен использовать кэш):");
+            Console.WriteLine("\nВторой вызов Draw() для того же изображения - используется кэш:");
             image1.Draw();
+            Console.WriteLine();
 
-            Console.WriteLine("\nЗапрашиваем ширину схема_проекта.png:");
-            Console.WriteLine($"Ширина: {image2.GetWidth()} пикселей\n");
-            Console.WriteLine("-----------------------------------------------\n");
+            Console.WriteLine("\nВызов Draw() для другого изображения:");
+            image2.Draw();
+            Console.WriteLine();
 
-            // ------------------------------------------------------
-            // 3. ДЕМОНСТРАЦИЯ BRIDGE И DECORATOR
-            // ------------------------------------------------------
-            Console.WriteLine("=== ЧАСТЬ 3: BRIDGE и DECORATOR (документ с фигурами) ===\n");
+            Console.WriteLine("\n✓ Пояснение: Изображения загружаются только при первом обращении");
+        }
 
-            // Создаем документ с экранным рендерингом
-            IRenderingEngine screenEngine = new ScreenRenderer();
-            Document doc = new Document(screenEngine);
+        static void DemonstrateBridge()
+        {
+            Console.WriteLine("\n\n" + new string('=', 60));
+            Console.WriteLine("3. ПАТТЕРН BRIDGE (Мост)");
+            Console.WriteLine(new string('=', 60));
+            Console.WriteLine("Назначение: Разделение абстракции и реализации для независимого изменения\n");
 
-            // Страница 1: простые фигуры
-            Page page1 = doc.CreatePage();
-            Console.WriteLine("Добавляем фигуры на страницу 1:");
+            var screenEngine = new ScreenRenderer();
+            var printEngine = new PrintRenderer();
 
-            page1.Add(new Rectangle(screenEngine, 10, 10, 100, 50));
-            page1.Add(new Ellipse(screenEngine, 150, 30, 40, 25));
-            page1.Add(new Line(screenEngine, 10, 100, 200, 100));
-            page1.Add(new ImageProxy("график_продаж.jpg")); // Изображение через Proxy
+            Console.WriteLine("Создание фигур с разными способами отрисовки:");
+            Console.WriteLine("----------------------------------------");
 
-            // Страница 2: декорированные фигуры
-            Page page2 = doc.CreatePage();
-            Console.WriteLine("\nДобавляем декорированные фигуры на страницу 2:");
+            var rectangle = new Bridge.Rectangle(screenEngine, 10, 20, 100, 50);
+            var ellipse = new Ellipse(printEngine, 50, 60, 30, 40);
+            var line = new Line(screenEngine, 0, 0, 80, 100);
 
-            // Создаем фигуру и декорируем ее
-            var plainRect = new Rectangle(screenEngine, 20, 20, 150, 80);
-            IDrawable decorated1 = new BorderDecorator(plainRect, 3);
-            decorated1 = new ShadowDecorator(decorated1);
-            page2.Add(decorated1);
+            Console.WriteLine("\nОтрисовка на экране:");
+            rectangle.Draw();
+            line.Draw();
 
-            // Декорируем эллипс прозрачностью
-            var plainEllipse = new Ellipse(screenEngine, 200, 50, 50, 30);
-            IDrawable decorated2 = new TransparencyDecorator(plainEllipse, 50);
-            page2.Add(decorated2);
+            Console.WriteLine("\nОтрисовка на печать:");
+            ellipse.Draw();
 
-            // Комбинируем все декораторы сразу
-            var plainLine = new Line(screenEngine, 50, 150, 250, 180);
-            IDrawable decorated3 = new BorderDecorator(
-                                       new ShadowDecorator(
-                                       new TransparencyDecorator(plainLine, 30)), 5);
-            page2.Add(decorated3);
+            Console.WriteLine("\nПеремещение фигур:");
+            rectangle.Move(5, 5);
+            Console.WriteLine();
+            ellipse.Move(-10, 10);
+            Console.WriteLine();
 
-            // Добавляем еще одно прокси-изображение с декоратором
-            page2.Add(new BorderDecorator(new ImageProxy("логотип.png"), 2));
+            Console.WriteLine("\n✓ Пояснение: Фигуры и способы отрисовки можно изменять независимо");
+        }
 
-            // Рендерим весь документ
-            doc.RenderAll();
+        static void DemonstrateDecorator()
+        {
+            Console.WriteLine("\n\n" + new string('=', 60));
+            Console.WriteLine("4. ПАТТЕРН DECORATOR (Декоратор)");
+            Console.WriteLine(new string('=', 60));
+            Console.WriteLine("Назначение: Динамическое добавление функциональности объектам\n");
 
-            // ------------------------------------------------------
-            // 4. ДЕМОНСТРАЦИЯ СМЕНЫ ДВИЖКА РЕНДЕРИНГА (BRIDGE)
-            // ------------------------------------------------------
-            Console.WriteLine("=== ЧАСТЬ 4: BRIDGE - смена движка рендеринга ===\n");
+            var screenEngine = new ScreenRenderer();
+            var simpleRectangle = new Bridge.Rectangle(screenEngine, 100, 100, 80, 60);
 
-            IRenderingEngine printEngine = new PrintRenderer();
-            Document doc2 = new Document(printEngine);
+            Console.WriteLine("Базовый объект:");
+            Console.WriteLine("----------------------------------------");
+            simpleRectangle.Draw();
 
-            Page page3 = doc2.CreatePage();
-            page3.Add(new Rectangle(printEngine, 30, 30, 200, 100));
-            page3.Add(new Ellipse(printEngine, 100, 150, 60, 40));
+            Console.WriteLine("\nДобавление декораторов по отдельности:");
+            Console.WriteLine("----------------------------------------");
 
-            Console.WriteLine("Документ для печати:");
-            doc2.RenderAll();
+            var bordered = new BorderDecorator(simpleRectangle, 3);
+            Console.Write("С рамкой: ");
+            bordered.Draw();
+            Console.WriteLine();
 
-            // ------------------------------------------------------
-            // ИТОГИ
-            // ------------------------------------------------------
-            Console.WriteLine("\n=============================================");
-            Console.WriteLine("ИТОГИ ДЕМОНСТРАЦИИ:");
-            Console.WriteLine("=============================================");
-            Console.WriteLine("✓ Flyweight - символы 'l' использовали общий объект");
-            Console.WriteLine("✓ Proxy - изображения загружались только при первом обращении");
-            Console.WriteLine("✓ Bridge - фигуры работают с разными движками рендеринга");
-            Console.WriteLine("✓ Decorator - объекты получили рамку, тень и прозрачность");
-            Console.WriteLine("=============================================");
+            var shadowed = new ShadowDecorator(simpleRectangle, 5);
+            Console.Write("С тенью: ");
+            shadowed.Draw();
+            Console.WriteLine();
 
-            Console.WriteLine("\nНажмите Enter для завершения...");
-            Console.ReadLine();
+            var transparent = new TransparencyDecorator(simpleRectangle, 70);
+            Console.Write("С прозрачностью: ");
+            transparent.Draw();
+            Console.WriteLine();
+
+            Console.WriteLine("\nКомбинирование нескольких декораторов:");
+            Console.WriteLine("----------------------------------------");
+
+            var fancyRectangle = new BorderDecorator(
+                new ShadowDecorator(
+                    new TransparencyDecorator(simpleRectangle, 50), 4), 2);
+            Console.Write("С рамкой, тенью и прозрачностью: ");
+            fancyRectangle.Draw();
+            Console.WriteLine();
+
+            Console.WriteLine("\n✓ Пояснение: Декораторы можно комбинировать в любом порядке");
+        }
+
+        static void DemonstrateFullDocument()
+        {
+            Console.WriteLine("\n\n" + new string('=', 60));
+            Console.WriteLine("5. КОМПЛЕКСНАЯ ДЕМОНСТРАЦИЯ");
+            Console.WriteLine(new string('=', 60));
+            Console.WriteLine("Совместная работа всех паттернов в системе документа\n");
+
+            var screenEngine = new ScreenRenderer();
+            var document = new Document(screenEngine);
+            var factory = new CharacterFactory();
+
+            // Страница 1
+            var page1 = document.CreatePage();
+            Console.WriteLine("Страница 1:");
+            Console.WriteLine("----------------------------------------");
+            page1.Add(new ImageProxy("photo1.jpg"));
+            page1.Add(new ImageProxy("photo2.jpg"));
+
+            var circle = new Ellipse(screenEngine, 200, 150, 30, 30);
+            page1.Add(new BorderDecorator(circle, 2));
+
+            var charX = factory.GetCharacter('X', "Courier New", 14);
+            charX.SetPosition(300, 400);
+            page1.Add(charX);
+
+            // Страница 2
+            var page2 = document.CreatePage();
+            Console.WriteLine("\nСтраница 2:");
+            Console.WriteLine("----------------------------------------");
+
+            var complexShape = new Bridge.Rectangle(screenEngine, 400, 300, 100, 80);
+            page2.Add(new BorderDecorator(
+                new ShadowDecorator(
+                    new TransparencyDecorator(complexShape, 60), 5), 3));
+
+            var charY = factory.GetCharacter('Y', "Arial", 12);
+            charY.SetPosition(450, 350);
+            page2.Add(charY);
+
+            // Страница 3 (для печати)
+            var page3 = document.CreatePage();
+            Console.WriteLine("\nСтраница 3 (печать):");
+            Console.WriteLine("----------------------------------------");
+
+            var printEngine = new PrintRenderer();
+            var printRectangle = new Bridge.Rectangle(printEngine, 50, 50, 200, 150);
+            page3.Add(printRectangle);
+
+            var printEllipse = new Ellipse(printEngine, 300, 200, 40, 60);
+            page3.Add(new ShadowDecorator(printEllipse, 2));
+
+            Console.WriteLine("\nРендеринг всего документа:");
+            Console.WriteLine("----------------------------------------");
+            document.RenderAll();
         }
     }
 }
